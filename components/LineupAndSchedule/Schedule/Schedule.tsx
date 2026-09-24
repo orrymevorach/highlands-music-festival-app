@@ -41,7 +41,7 @@ export default function Schedule({ scheduleGraphics = [] }: ScheduleProps) {
           isTabletOrSmaller ? styles.scheduleHeadingTablet : null,
         ]}
       >
-        2025 Schedule
+        2026 Schedule
       </Text>
 
       <View style={[styles.grid, { gap }]}>

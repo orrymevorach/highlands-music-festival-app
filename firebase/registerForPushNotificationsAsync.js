@@ -1,10 +1,11 @@
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
-import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { firestore } from '../firebase/init';
+import { ensureFirebaseUser } from './firebaseAuth';
+import { getInstallationId } from './installation';
 
 export async function registerForPushNotificationsAsync(userId = null) {
   try {
@@ -43,20 +44,17 @@ export async function registerForPushNotificationsAsync(userId = null) {
 
     const expoPushToken = tokenData.data;
 
-    const deviceId = Application.getIosIdForVendorAsync
-      ? await Application.getIosIdForVendorAsync()
-      : Application.androidId;
-
-    if (!deviceId) {
-      console.log('Could not determine device ID');
-      return null;
-    }
+    const [deviceId, firebaseUser] = await Promise.all([
+      getInstallationId(),
+      ensureFirebaseUser(),
+    ]);
 
     await setDoc(
       doc(firestore, 'pushTokens', deviceId),
       {
         expoPushToken,
         deviceId,
+        firebaseUid: firebaseUser.uid,
         userId,
         platform: Platform.OS,
         updatedAt: serverTimestamp(),

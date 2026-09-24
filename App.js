@@ -1,9 +1,9 @@
 import React, { useEffect } from 'react';
 import { useCustomFonts } from './hooks/useFonts';
-import { registerForPushNotificationsAsync } from './firebase/registerForPushNotificationsAsync';
 import { AuthProvider } from 'context/AuthContext';
 import Navigation from 'components/Navigation/Navigation';
 import * as Notifications from 'expo-notifications';
+import { registerForPushNotificationsAsync } from 'firebase/registerForPushNotificationsAsync';
 import { useAuth } from 'context/AuthContext';
 
 Notifications.setNotificationHandler({

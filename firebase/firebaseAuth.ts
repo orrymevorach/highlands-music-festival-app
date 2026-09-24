@@ -7,6 +7,7 @@ import {
   initializeAuth,
   reauthenticateWithCredential,
   sendPasswordResetEmail,
+  signInAnonymously,
   signInWithEmailAndPassword,
   signOut,
   type Auth,
@@ -84,6 +85,17 @@ export const signOutFirebase = async () => {
   } catch (error: any) {
     return { error };
   }
+};
+
+export const ensureFirebaseUser = async () => {
+  await auth.authStateReady();
+
+  if (auth.currentUser) {
+    return auth.currentUser;
+  }
+
+  const credential = await signInAnonymously(auth);
+  return credential.user;
 };
 
 export const reauthenticateFirebaseUser = async ({

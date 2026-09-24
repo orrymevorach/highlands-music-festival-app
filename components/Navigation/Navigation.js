@@ -4,7 +4,7 @@ import { ApolloProvider } from '@apollo/client';
 import { contentfulClient } from '../../contentful/apollo-config';
 import Home from 'components/Home/Home';
 import Announcements from 'components/Announcements/Announcements';
-import Lineup from 'components/LineupAndSchedule/LineupAndSchedule';
+import Schedule from 'components/Schedule/Schedule';
 import YourAccount from 'components/YourAccount/YourAccount';
 import Login from 'components/Login/Login';
 import {
@@ -23,8 +23,8 @@ const getTabIcon = (routeName, color, size) => {
     return <Ionicons name='home-outline' size={size} color={color} />;
   }
 
-  if (routeName === 'Lineup') {
-    return <Ionicons name='musical-notes-outline' size={size} color={color} />;
+  if (routeName === 'Schedule') {
+    return <Ionicons name='calendar-outline' size={size} color={color} />;
   }
 
   if (routeName === 'Account') {
@@ -71,7 +71,7 @@ export default function Navigation() {
           })}
         >
           <Tab.Screen name='Home' component={Home} />
-          <Tab.Screen name='Lineup' component={Lineup} />
+          <Tab.Screen name='Schedule' component={Schedule} />
           <Tab.Screen name='Announcements' component={Announcements} />
           <Tab.Screen name='FAQ' component={Faq} />
           {isLoggedIn ? (

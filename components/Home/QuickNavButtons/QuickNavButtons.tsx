@@ -35,9 +35,9 @@ const getNavButtons = ({
     color: blue,
   },
   {
-    label: 'Lineup',
-    route: 'Lineup',
-    icon: 'musical-notes-outline',
+    label: 'Schedule',
+    route: 'Schedule',
+    icon: 'calendar-outline',
     color: gold,
   },
   {
