@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { getAuthorizationHeaders } from 'lib/platform';
 
 const RESERVATIONS_API_URL = (
   process.env.EXPO_PUBLIC_RESERVATIONS_API_URL ||
@@ -60,8 +61,11 @@ export default function useReservationData(userId: string | null) {
 
     async function fetchReservationData() {
       try {
+        // The reservations API returns only the signed-in user's own reservation, identified by their
+        // Firebase ID token.
         const response = await fetch(
           `${RESERVATIONS_API_URL}/api/platform/user-reservation-data?userId=${encodeURIComponent(userId)}`,
+          { headers: await getAuthorizationHeaders() },
         ).then(res => res.json());
 
         if (response.message) {

@@ -48,6 +48,12 @@ export default function YourAccount() {
   const deleteAccount = async () => {
     setIsDeletingAccount(true);
 
+    // Unlink the ticket while the Firebase account still exists: the reservations API authorizes
+    // the unlink with this account's ID token, which stops working once the account is deleted.
+    if (authUser?.id) {
+      await removeFirebaseUid({ attendeeId: authUser.id });
+    }
+
     const deleteResult: any = await deleteFirebaseUser();
     if (deleteResult.error) {
       setIsDeletingAccount(false);
@@ -62,10 +68,6 @@ export default function YourAccount() {
         'We could not delete your account right now. Please contact info@highlandsmusicfestival.ca for help.',
       );
       return;
-    }
-
-    if (authUser?.id) {
-      await removeFirebaseUid({ attendeeId: authUser.id });
     }
 
     await logout();

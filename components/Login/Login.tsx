@@ -13,10 +13,11 @@ import Layout from 'components/shared/Layout/Layout';
 import {
   firebaseErrors,
   GENERIC_AUTH_ERROR,
+  sendFirebaseEmailVerification,
   sendFirebasePasswordResetEmail,
   signInWithFirebaseEmailAndPassword,
 } from '../../firebase/firebaseAuth';
-import { addFirebaseUid, getUserByEmail } from 'lib/platform';
+import { linkTicketToAccount } from 'lib/platform';
 import { useAuth } from 'context/AuthContext';
 import CreateAccount from 'components/CreateAccount/CreateAccount';
 import {
@@ -33,8 +34,10 @@ import { PRIVACY_POLICY_URL, SUPPORT_URL } from 'utils/constants';
 const ERRORS = {
   USER_NOT_FOUND:
     'We do not have a record of this email. Please buy a ticket, or contact info@highlandsmusicfestival.ca',
-  NEEDS_ACCOUNT_SETUP:
-    'Please finish setting up your account at reservations.highlandsmusicfestival.ca using the temporary password from your confirmation email.',
+  SIGN_IN_FAILED:
+    'We could not sign you in with that email and password. First time here? Select Create an account below. Forgot your password? Use the reset link below.',
+  VERIFY_EMAIL:
+    'Please verify your email address. We sent a verification link to your inbox; open it, then log in again.',
 };
 
 export default function Login() {
@@ -60,50 +63,52 @@ export default function Login() {
     setError('');
     setIsLoading(true);
 
-    // Step 1: try to log in with firebase
+    // Step 1: sign in with Firebase. On failure, show the sign-in error without looking the email up,
+    // so the app does not reveal which emails hold tickets.
     const firebaseResponse: any = await signInWithFirebaseEmailAndPassword({
       email,
       password,
     });
+    if (!firebaseResponse.user?.uid) {
+      const errorCode = firebaseResponse.error?.code;
+      const isCredentialError = [
+        'auth/invalid-credential',
+        'auth/wrong-password',
+        'auth/user-not-found',
+        'auth/invalid-email',
+      ].includes(errorCode);
+      setError(
+        isCredentialError
+          ? ERRORS.SIGN_IN_FAILED
+          : firebaseErrors[errorCode] || GENERIC_AUTH_ERROR,
+      );
+      setIsLoading(false);
+      return;
+    }
 
-    const user = await getUserByEmail(email);
-
-    // Firebase account exists but user does not have a ticket
-    if (!user) {
+    // Step 2: the reservations API checks the Firebase ID token, links the account to its ticket if
+    // needed, and returns the ticket.
+    const { user, errorCode, message } = await linkTicketToAccount();
+    if (errorCode === 'EMAIL_VERIFICATION_REQUIRED') {
+      // A new ticket links only after the email is verified, so send the link and ask the user to
+      // log in again once they have opened it.
+      await sendFirebaseEmailVerification();
+      setError(message || ERRORS.VERIFY_EMAIL);
+      setIsLoading(false);
+      return;
+    }
+    if (errorCode === 'NO_TICKET') {
       setError(ERRORS.USER_NOT_FOUND);
       setIsLoading(false);
       return;
     }
-
-    // Firebase account exists and user has a ticket, but no firebase UID yet
-    if (!user.firebaseUID && firebaseResponse.user?.uid) {
-      await addFirebaseUid({
-        attendeeId: user.id,
-        uid: firebaseResponse.user.uid,
-      });
-    }
-
-    const isFirebaseLoginSuccessful = Boolean(firebaseResponse.user?.uid);
-    const hasFirebaseAccount = Boolean(
-      firebaseResponse.user?.uid || user.firebaseUID,
-    );
-
-    if (isFirebaseLoginSuccessful) {
-      await login(user);
+    if (errorCode || !user) {
+      setError(message || GENERIC_AUTH_ERROR);
       setIsLoading(false);
       return;
     }
 
-    if (firebaseResponse.error && hasFirebaseAccount) {
-      setIsLoading(false);
-      setError(
-        firebaseErrors[firebaseResponse.error.code] || GENERIC_AUTH_ERROR,
-      );
-      return;
-    }
-
-    // user has a ticket but no firebase account yet (first-time login)
-    setError(ERRORS.NEEDS_ACCOUNT_SETUP);
+    await login(user);
     setIsLoading(false);
   };
 

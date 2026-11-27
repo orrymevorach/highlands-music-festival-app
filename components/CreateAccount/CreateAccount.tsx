@@ -14,9 +14,9 @@ import {
   GENERIC_AUTH_ERROR,
 } from '../../firebase/firebaseAuth';
 import {
-  addFirebaseUid,
-  getUserByEmail,
+  linkTicketToAccount,
   sendTemporaryPasswordEmail,
+  verifyTemporaryPassword,
 } from 'lib/platform';
 import { useAuth } from 'context/AuthContext';
 import {
@@ -69,16 +69,26 @@ export default function CreateAccount({ onBack }: { onBack?: () => void }) {
     setError('');
     setIsLoading(true);
 
-    const user = await getUserByEmail(email);
+    // The reservations API compares the temporary password; the app never receives the ticket's.
+    const { user, errorCode } = await verifyTemporaryPassword({
+      email,
+      temporaryPassword,
+    });
 
-    if (!user?.id) {
+    if (errorCode === 'USER_NOT_FOUND') {
       setError(ERRORS.USER_NOT_FOUND);
       setIsLoading(false);
       return;
     }
 
-    if (temporaryPassword !== user.temporaryPassword) {
+    if (errorCode === 'PASSWORD_DOES_NOT_MATCH') {
       setError(ERRORS.PASSWORD_DOES_NOT_MATCH);
+      setIsLoading(false);
+      return;
+    }
+
+    if (errorCode || !user) {
+      setError(GENERIC_AUTH_ERROR);
       setIsLoading(false);
       return;
     }
@@ -88,7 +98,9 @@ export default function CreateAccount({ onBack }: { onBack?: () => void }) {
   };
 
   if (matchedUser) {
-    return <UpdatePassword user={matchedUser} />;
+    return (
+      <UpdatePassword user={matchedUser} temporaryPassword={temporaryPassword} />
+    );
   }
 
   return (
@@ -161,7 +173,13 @@ export default function CreateAccount({ onBack }: { onBack?: () => void }) {
   );
 }
 
-function UpdatePassword({ user }: { user: any }) {
+function UpdatePassword({
+  user,
+  temporaryPassword,
+}: {
+  user: { id: string; emailAddress: string };
+  temporaryPassword: string;
+}) {
   const { login } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -190,12 +208,18 @@ function UpdatePassword({ user }: { user: any }) {
       return;
     }
 
-    await addFirebaseUid({
-      attendeeId: user.id,
-      uid: firebaseResponse.user.uid,
+    // Link the new account to the ticket, proving ownership with the temporary password from the
+    // ticket email, and load the full ticket for the signed-in user.
+    const { user: linkedUser, message } = await linkTicketToAccount({
+      temporaryPassword,
     });
+    if (!linkedUser) {
+      setIsLoading(false);
+      setError(message || GENERIC_AUTH_ERROR);
+      return;
+    }
 
-    await login(user);
+    await login(linkedUser);
     setIsLoading(false);
   };
 

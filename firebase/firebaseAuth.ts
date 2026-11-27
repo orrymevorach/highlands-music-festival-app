@@ -6,6 +6,7 @@ import {
   getAuth,
   initializeAuth,
   reauthenticateWithCredential,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInAnonymously,
   signInWithEmailAndPassword,
@@ -81,6 +82,27 @@ export const createFirebaseUser = async ({
 export const signOutFirebase = async () => {
   try {
     await signOut(auth);
+    return {};
+  } catch (error: any) {
+    return { error };
+  }
+};
+
+// The signed-in account's Firebase ID token, which the reservations API checks to identify the user.
+// Anonymous sessions (used only for push notifications) have no ticket, so they return null.
+export const getCurrentIdToken = async (): Promise<string | null> => {
+  await auth.authStateReady();
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.isAnonymous) return null;
+  return currentUser.getIdToken();
+};
+
+// Email the signed-in account a link that verifies its address. The reservations API links a ticket
+// to an account only with a verified email or the ticket's temporary password.
+export const sendFirebaseEmailVerification = async () => {
+  try {
+    if (!auth.currentUser) return { error: { code: 'auth/user-not-found' } };
+    await sendEmailVerification(auth.currentUser);
     return {};
   } catch (error: any) {
     return { error };
